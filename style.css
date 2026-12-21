@@ -988,6 +988,112 @@ button { font: inherit; color: inherit; }
     100% { transform: scale(1); }
 }
 
+
+/* ------------------------------------------------------------ final exam */
+
+.exam-card {
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+    padding: var(--s4);
+    border-radius: var(--r-lg);
+    border: 1px solid var(--accent-line);
+    background: linear-gradient(150deg, var(--accent-soft), var(--surface) 72%);
+    box-shadow: var(--sh-1);
+    margin-bottom: var(--s4);
+}
+
+.exam-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px; height: 44px;
+    flex: 0 0 auto;
+    border-radius: 15px;
+    background: var(--accent);
+    color: #fff;
+    box-shadow: 0 6px 16px var(--accent-soft);
+}
+
+.exam-body { flex: 1; min-width: 0; }
+.exam-title { font-size: var(--t-h3); font-weight: 800; line-height: 1.25; }
+.exam-sub { margin-top: 3px; font-size: var(--t-xs); color: var(--text-3); font-weight: 500; }
+.exam-go { flex: 0 0 auto; width: auto; min-height: 44px; padding-inline: var(--s4); font-size: var(--t-sm); }
+.exam-hint {
+    margin-top: var(--s3);
+    text-align: center;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    color: var(--text-3);
+}
+.exam-clock { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+
+/* ------------------------------------------------------------ 3d depth */
+
+.hero, .sr-card, .exam-card {
+    transform-style: preserve-3d;
+    will-change: transform;
+    transition: transform 240ms var(--ease), box-shadow 240ms var(--ease);
+}
+
+.hero:active, .sr-card:active, .exam-card:active { transform: scale(.992); }
+
+.sr-result .result-ring { animation: ringIn 520ms var(--ease) both; }
+
+@keyframes ringIn {
+    0% { opacity: 0; transform: perspective(700px) rotateX(14deg) scale(.94); }
+    100% { opacity: 1; transform: none; }
+}
+
+
+/* ------------------------------------------------------ build a system */
+
+.build-card { background: linear-gradient(150deg, var(--secondary-soft), var(--surface) 72%); border-color: var(--secondary-line); }
+.build-icon { background: var(--secondary); box-shadow: 0 6px 16px var(--secondary-soft); }
+
+.build-hint { font-size: var(--t-xs); color: var(--text-3); font-weight: 600; margin-bottom: var(--s3); }
+
+.build-slots { display: flex; flex-direction: column; gap: var(--s2); }
+
+.build-slot {
+    padding: var(--s3) var(--s4);
+    border: 1.5px dashed var(--line-strong);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    cursor: pointer;
+    transition: border-color var(--d1) var(--ease), background var(--d1) var(--ease);
+}
+
+.build-slot.is-filled { border-style: solid; border-color: var(--line); }
+.build-slot.is-ok { border-color: var(--ok); background: var(--ok-soft); }
+.build-slot.is-bad { border-color: var(--bad-line); background: var(--bad-soft); }
+
+.slot-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
+.slot-name { font-size: var(--t-sm); font-weight: 800; color: var(--text); }
+.slot-mark { display: inline-flex; color: var(--ok); }
+.build-slot.is-bad .slot-mark { color: var(--bad); }
+.slot-body { margin-top: 2px; font-size: var(--t-xs); color: var(--text-3); }
+.build-slot.is-filled .slot-body { color: var(--text-2); font-weight: 600; }
+
+.build-pool { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); }
+
+.build-chip {
+    text-align: right;
+    padding: 9px 12px;
+    border-radius: var(--r-md);
+    border: 1.5px solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--t-xs);
+    font-weight: 600;
+    line-height: 1.45;
+    box-shadow: var(--sh-1);
+    transition: transform var(--d1) var(--ease), border-color var(--d1) var(--ease), background var(--d1) var(--ease);
+}
+.build-chip:active { transform: scale(.97); }
+.build-chip.is-sel { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); box-shadow: var(--sh-2); }
+
 /* Wide viewports (the browser build): keep the phone column centred instead
    of stretching the header and cards across a desktop window. */
 @media (min-width: 560px) {
