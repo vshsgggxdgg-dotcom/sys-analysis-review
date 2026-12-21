@@ -714,8 +714,13 @@
         var bar = document.querySelector('.action-bar');
         if (fb) {
             var rect = fb.getBoundingClientRect();
-            var limit = window.innerHeight - (bar ? bar.offsetHeight : 0);
-            if (rect.bottom > limit) window.scrollBy(0, rect.bottom - limit + 14);
+            var head = document.querySelector('.appbar');
+            var limit = window.innerHeight - (bar ? bar.offsetHeight : 0) - 12;
+            var top = head ? head.getBoundingClientRect().bottom + 10 : 10;
+            var dy = 0;
+            if (rect.bottom > limit) dy = rect.bottom - limit;
+            if (rect.top - dy < top && rect.height <= limit - top) dy = rect.top - top;
+            if (dy > 0) window.scrollBy(0, dy);
         }
     }
 
