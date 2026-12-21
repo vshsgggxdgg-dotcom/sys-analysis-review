@@ -10,6 +10,9 @@
     var XP_STAR = 10;
     var XP_LEVEL = 250;
     var STARS_PER_ROUND = 3;
+    var EXAM_SIZE = 20;
+    var EXAM_MS = 15 * 60 * 1000;
+    var examTimer = null;
 
     /* ---------------------------------------------------------- storage */
 
@@ -33,7 +36,7 @@
     }
 
     function readStore() {
-        var empty = { v: { kind: 'home' }, best: {}, prog: {}, streak: {}, theme: 'light' };
+        var empty = { v: { kind: 'home' }, best: {}, prog: {}, streak: {}, theme: 'light', sfx: 'on' };
         try {
             var raw = readRaw();
             if (!raw) return empty;
@@ -43,6 +46,7 @@
             p.prog = p.prog || {};
             p.streak = p.streak || {};
             p.theme = p.theme === 'dark' ? 'dark' : 'light';
+            p.sfx = p.sfx === 'off' ? 'off' : 'on';
             if (p.v.kind === 'result') p.v = { kind: 'chapter', id: p.v.id };
             return p;
         } catch (e) {
@@ -54,6 +58,14 @@
 
     function applyTheme() {
         document.documentElement.setAttribute('data-theme', store.theme === 'dark' ? 'dark' : 'light');
+    }
+
+    function applySfx() {
+        if (window.SFX) window.SFX.setMuted(store.sfx === 'off');
+    }
+
+    function sfx(name) {
+        if (window.SFX) window.SFX.play(name);
     }
 
     /* ---------------------------------------------------------- helpers */
@@ -75,6 +87,9 @@
     }
 
     var ICONS = {
+        clock: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>',
+        sound: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 6a9 9 0 0 1 0 12"/></svg>',
+        mute: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 5 6"/><path d="m21 9-5 6"/></svg>',
         back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
         chevron: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
         check: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>',
@@ -279,6 +294,18 @@
             render();
         });
         row.appendChild(theme);
+
+        var sound = el('button', 'theme-btn');
+        sound.type = 'button';
+        sound.setAttribute('aria-label', store.sfx === 'off' ? 'تشغيل الأصوات' : 'كتم الأصوات');
+        sound.appendChild(svg(store.sfx === 'off' ? 'mute' : 'sound'));
+        sound.addEventListener('click', function () {
+            store.sfx = store.sfx === 'off' ? 'on' : 'off';
+            save();
+            applySfx();
+            render();
+        });
+        row.appendChild(sound);
         bar.appendChild(row);
 
         if (opts.extra) {
@@ -305,12 +332,428 @@
     /* ---------------------------------------------------------- screens */
 
     function render() {
+        if (examTimer) { clearInterval(examTimer); examTimer = null; }
         root.textContent = '';
         var v = store.v || { kind: 'home' };
+        if (v.kind === 'build') return renderBuild(v);
+        if (v.kind === 'exam') return renderExam(v);
+        if (v.kind === 'examResult') return renderExamResult(v);
         if (v.kind === 'quiz') return renderQuiz(v);
         if (v.kind === 'result') return renderResult(v);
         if (v.kind === 'chapter') return renderChapter(v);
         return renderHome();
+    }
+
+
+
+    /* --------------------------------------------------------- 3d depth */
+
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+
+    function tilt(node, max) {
+        if (!node || reduced || coarse) return;
+        var limit = max || 6;
+        var raf = null;
+        function move(e) {
+            var r = node.getBoundingClientRect();
+            var px = (e.clientX - r.left) / r.width - 0.5;
+            var py = (e.clientY - r.top) / r.height - 0.5;
+            if (raf) cancelAnimationFrame(raf);
+            raf = requestAnimationFrame(function () {
+                node.style.transform = 'perspective(900px) rotateY(' + (px * limit).toFixed(2) +
+                    'deg) rotateX(' + (-py * limit).toFixed(2) + 'deg) translateZ(6px)';
+            });
+        }
+        function leave() {
+            if (raf) cancelAnimationFrame(raf);
+            node.style.transform = '';
+        }
+        node.addEventListener('pointermove', move);
+        node.addEventListener('pointerleave', leave);
+        node.addEventListener('pointercancel', leave);
+    }
+
+
+    /* ------------------------------------------------------- build a system */
+
+    var BUILDS = [
+        {
+            title: 'مكونات نظم المعلومات',
+            hint: 'ستة مكونات بيقوم عليها أي نظام معلومات',
+            slots: ['الأجهزة', 'البرمجيات', 'البيانات', 'الشبكات والاتصالات', 'الأفراد', 'الإجراءات'],
+            items: [
+                { t: 'حاسبات وخوادم وطابعات وأجهزة استشعار', s: 'الأجهزة' },
+                { t: 'نظام تشغيل وتطبيقات شؤون الطلاب والاختبارات', s: 'البرمجيات' },
+                { t: 'بيانات الطلاب والمقررات والنتائج', s: 'البيانات' },
+                { t: 'إنترنت وشبكة محلية وسحابة', s: 'الشبكات والاتصالات' },
+                { t: 'مطورون ومحللون وفنيو دعم وطلاب وأعضاء تدريس', s: 'الأفراد' },
+                { t: 'سياسات وقواعد وأدلة استخدام', s: 'الإجراءات' }
+            ]
+        },
+        {
+            title: 'مكونات النظام الثمانية',
+            hint: 'الثمانية اللي بيقوم عليهم تعريف النظام',
+            slots: ['المدخلات', 'العمليات', 'المخرجات', 'التغذية الراجعة', 'البيئة الخارجية', 'الحدود', 'الهدف', 'العلاقات والترابط'],
+            items: [
+                { t: 'طلاب ومناهج وبيانات تدخل النظام', s: 'المدخلات' },
+                { t: 'التسجيل وعرض المحتوى وإدارة الأنشطة', s: 'العمليات' },
+                { t: 'درجات وتقارير وخريجون', s: 'المخرجات' },
+                { t: 'معلومات ترجع من المخرجات لتصحيح المسار', s: 'التغذية الراجعة' },
+                { t: 'كل اللي حوالين النظام ويأثر فيه ويتأثر بيه', s: 'البيئة الخارجية' },
+                { t: 'الفواصل بين اللي جوّه النظام واللي برّه', s: 'الحدود' },
+                { t: 'الغاية اللي النظام اتبني عشانها', s: 'الهدف' },
+                { t: 'الروابط اللي بتخلي المكونات وحدة واحدة', s: 'العلاقات والترابط' }
+            ]
+        }
+    ];
+
+    function startBuild(which) {
+        setView({ kind: 'build', which: which || 0, placed: {}, sel: null, checked: false });
+    }
+
+    function renderBuild(v) {
+        var b = BUILDS[v.which] || BUILDS[0];
+        var placed = v.placed || {};
+        var placedCount = Object.keys(placed).length;
+
+        var app = el('div', 'app');
+        app.appendChild(appBar({
+            back: function () { setView({ kind: 'home' }); },
+            title: 'ابنِ النظام بنفسك',
+            fact: b.title
+        }));
+
+        var screen = el('main', 'screen');
+        var main = el('div', 'main');
+
+        main.appendChild(el('p', 'build-hint', b.hint));
+
+        var slots = el('div', 'build-slots');
+        b.slots.forEach(function (name, si) {
+            var itemIdx = null;
+            Object.keys(placed).forEach(function (k) { if (Number(k) === si) itemIdx = placed[k]; });
+            var filled = itemIdx !== null && itemIdx !== undefined;
+            var cls = 'build-slot' + (filled ? ' is-filled' : '');
+            if (v.checked && filled) cls += (b.items[itemIdx].s === name ? ' is-ok' : ' is-bad');
+            var slot = el('div', cls);
+            var head = el('div', 'slot-head');
+            head.appendChild(el('span', 'slot-name', name));
+            if (v.checked && filled) {
+                var mark = el('span', 'slot-mark');
+                mark.appendChild(svg(b.items[itemIdx].s === name ? 'check' : 'cross'));
+                head.appendChild(mark);
+            }
+            slot.appendChild(head);
+            var body = el('div', 'slot-body');
+            if (filled) body.textContent = b.items[itemIdx].t;
+            else body.textContent = 'اختار كارت وحطه هنا';
+            slot.appendChild(body);
+            slot.addEventListener('click', function () {
+                if (v.checked) return;
+                if (v.sel === null || v.sel === undefined) {
+                    if (filled) { delete placed[si]; v.placed = placed; save(); render(); }
+                    return;
+                }
+                Object.keys(placed).forEach(function (k) {
+                    if (placed[k] === v.sel) delete placed[k];
+                });
+                placed[si] = v.sel;
+                v.placed = placed;
+                v.sel = null;
+                save();
+                render();
+            });
+            slots.appendChild(slot);
+        });
+        main.appendChild(slots);
+
+        var poolItems = b.items.map(function (it, i) { return i; }).filter(function (i) {
+            return Object.keys(placed).every(function (k) { return placed[k] !== i; });
+        });
+
+        if (!v.checked && poolItems.length) {
+            var pool = el('div', 'build-pool');
+            poolItems.forEach(function (i) {
+                var chip = el('button', 'build-chip' + (v.sel === i ? ' is-sel' : ''));
+                chip.type = 'button';
+                chip.textContent = b.items[i].t;
+                chip.addEventListener('click', function () {
+                    v.sel = v.sel === i ? null : i;
+                    save();
+                    render();
+                });
+                pool.appendChild(chip);
+            });
+            main.appendChild(pool);
+        }
+
+        if (v.checked) {
+            var right = 0;
+            Object.keys(placed).forEach(function (k) {
+                if (b.items[placed[k]].s === b.slots[Number(k)]) right += 1;
+            });
+            var fb = el('div', 'sr-fb ' + (right === b.slots.length ? 'is-ok' : 'is-bad'));
+            var icon = el('span', 'fb-icon');
+            icon.appendChild(svg(right === b.slots.length ? 'check' : 'cross'));
+            fb.appendChild(icon);
+            var body = el('div', 'fb-body');
+            body.appendChild(el('div', 'fb-head', right + ' من ' + b.slots.length + ' صح'));
+            body.appendChild(el('div', 'sr-why', right === b.slots.length
+                ? 'النظام كامل. جرّب التاني أو ارجع للمستويات.'
+                : 'شوف الكروت المعلّمة بالأحمر وحاول تاني.'));
+            fb.appendChild(body);
+            main.appendChild(fb);
+        }
+
+        screen.appendChild(main);
+        app.appendChild(screen);
+
+        var action = el('div', 'action-bar');
+        if (!v.checked) {
+            var check = el('button', 'sr-btn sr-btn-main');
+            check.type = 'button';
+            check.textContent = 'خلّص واعرض النتيجة';
+            check.disabled = placedCount < b.slots.length;
+            check.addEventListener('click', function () {
+                v.checked = true;
+                var right = 0;
+                Object.keys(placed).forEach(function (k) {
+                    if (b.items[placed[k]].s === b.slots[Number(k)]) right += 1;
+                });
+                if (right === b.slots.length) sfx('finish'); else sfx('wrong');
+                save();
+                render();
+            });
+            action.appendChild(check);
+        } else {
+            var again = el('button', 'sr-btn sr-btn-main');
+            again.type = 'button';
+            again.textContent = 'جرّبه تاني';
+            again.addEventListener('click', function () { startBuild(v.which); });
+            action.appendChild(again);
+            var other = el('button', 'sr-btn sr-btn-ghost');
+            other.type = 'button';
+            other.textContent = v.which === 0 ? 'النظام الثمانية' : 'مكونات نظم المعلومات';
+            other.addEventListener('click', function () { startBuild(v.which === 0 ? 1 : 0); });
+            action.appendChild(other);
+        }
+        app.appendChild(action);
+
+        root.appendChild(app);
+    }
+
+    /* ------------------------------------------------------- final exam */
+
+    function examPaper() {
+        var pool = [];
+        CH.forEach(function (c) {
+            [1, 2].forEach(function (round) {
+                questionsOf(c, round).forEach(function (q, i) {
+                    pool.push({ c: c.id, r: round, i: i });
+                });
+            });
+        });
+        for (var i = pool.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+        }
+        return pool.slice(0, EXAM_SIZE);
+    }
+
+    function examQuestion(ref) {
+        var c = chapterById(ref.c);
+        return c ? questionsOf(c, ref.r)[ref.i] : null;
+    }
+
+    function examLeft(v) { return Math.max(0, EXAM_MS - (Date.now() - v.started)); }
+
+    function mmss(ms) {
+        var t = Math.ceil(ms / 1000);
+        var m = Math.floor(t / 60);
+        var sec = t % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
+    }
+
+    function startExam() {
+        setView({ kind: 'exam', idx: 0, picked: null, score: 0, order: examPaper(), started: Date.now() });
+    }
+
+    function pickExam(v, q, k) {
+        if (v.picked !== null && v.picked !== undefined) return;
+        v.picked = k;
+        if (k === q.a) { v.score += 1; sfx('correct'); } else { sfx('wrong'); }
+        save();
+        render();
+        var cur = store.v;
+        setTimeout(function () {
+            if (!store.v || store.v.kind !== 'exam') return;
+            var w = store.v;
+            if (w.idx < w.order.length - 1) {
+                w.idx += 1;
+                w.picked = null;
+                save();
+                render();
+            } else {
+                finishExam(w);
+            }
+        }, 780);
+    }
+
+    function finishExam(v) {
+        var total = v.order.length;
+        var pct = Math.round((v.score / total) * 100);
+        if (store.examBest === undefined || pct > store.examBest) store.examBest = pct;
+        sfx('finish');
+        setView({ kind: 'examResult', score: v.score, total: total, used: Date.now() - v.started, pct: pct });
+    }
+
+    function renderExam(v) {
+        if (!v.order || !v.order.length) return setView({ kind: 'home' });
+        if (v.idx >= v.order.length) return finishExam(v);
+        var ref = v.order[v.idx];
+        var q = examQuestion(ref);
+        if (!q) return finishExam(v);
+        var answered = v.picked !== null && v.picked !== undefined;
+        var correct = answered && v.picked === q.a;
+        var left = examLeft(v);
+
+        var app = el('div', 'app');
+
+        var hud = el('div', 'quiz-hud');
+        var timeEl = el('span', 'streak-chip' + (left < 60000 ? ' is-cold' : ''));
+        timeEl.appendChild(svg('clock'));
+        timeEl.appendChild(document.createTextNode(' '));
+        timeEl.appendChild(el('b', 'exam-clock', mmss(left)));
+        hud.appendChild(timeEl);
+
+        var scoreEl = el('span', 'xp-chip');
+        scoreEl.appendChild(svg('trophy'));
+        scoreEl.appendChild(el('b', null, v.score + '/' + v.order.length));
+        hud.appendChild(scoreEl);
+
+        var bar = el('div', 'quiz-bar');
+        var fill = el('i');
+        fill.style.width = Math.round((v.idx / v.order.length) * 100) + '%';
+        bar.appendChild(fill);
+
+        app.appendChild(appBar({
+            back: function () { setView({ kind: 'home' }); },
+            title: 'الاختبار النهائي',
+            fact: 'سؤال ' + (v.idx + 1) + ' من ' + v.order.length,
+            extra: [hud, bar]
+        }));
+
+        var screen = el('main', 'screen');
+        var main = el('div', 'main q-wrap');
+        var card = el('section', 'q-card');
+        card.appendChild(el('p', 'sr-question', q.q));
+
+        var opts = el('div', 'sr-opts');
+        q.o.forEach(function (opt, k) {
+            var cls = 'sr-opt';
+            if (answered) {
+                if (k === q.a) cls += ' is-ok';
+                else if (k === v.picked) cls += ' is-bad';
+                else cls += ' is-dim';
+            }
+            var b = el('button', cls);
+            b.type = 'button';
+            b.appendChild(el('span', 'sr-key', LETTERS[k] || ''));
+            b.appendChild(el('span', 'opt-text', opt));
+            b.addEventListener('click', function () { pickExam(v, q, k); });
+            opts.appendChild(b);
+        });
+        card.appendChild(opts);
+        main.appendChild(card);
+
+        if (answered) {
+            main.appendChild(el('p', 'exam-hint', correct ? 'صح، كمّل' : 'الغلط اتسجل، كمّل'));
+        }
+
+        screen.appendChild(main);
+        app.appendChild(screen);
+        root.appendChild(app);
+
+        examTimer = setInterval(function () {
+            var node = document.querySelector('.exam-clock');
+            if (!node) return;
+            var rem = examLeft(store.v || v);
+            node.textContent = mmss(rem);
+            if (rem <= 0) {
+                clearInterval(examTimer);
+                examTimer = null;
+                finishExam(store.v || v);
+            }
+        }, 500);
+    }
+
+    function renderExamResult(v) {
+        var app = el('div', 'app');
+        app.appendChild(appBar({
+            back: function () { setView({ kind: 'home' }); },
+            title: 'نتيجة الاختبار',
+            fact: 'الاختبار النهائي'
+        }));
+
+        var screen = el('main', 'screen');
+        var main = el('div', 'main');
+
+        var rank = v.pct >= 90 ? 'ممتاز' : v.pct >= 75 ? 'جيد جدًا'
+            : v.pct >= 50 ? 'ناجح' : 'محتاج مراجعة';
+
+        var stars = starsFor(v.score, v.total);
+        if (stars > 0) setTimeout(function () { sfx('star'); }, 220);
+
+        var card = el('section', 'sr-result');
+
+        var starBox = el('div', 'result-stars');
+        for (var i = 0; i < STARS_PER_ROUND; i++) {
+            var st = el('span', 'star' + (i < stars ? ' on' : ''));
+            st.innerHTML = i < stars ? ICONS.starBig : ICONS.starOutline;
+            starBox.appendChild(st);
+        }
+        card.appendChild(starBox);
+
+        var ringBox = ring(v.pct, 'result-ring');
+        var ringText = el('span', 'result-ring-text');
+        ringText.appendChild(el('div', 'sr-big', v.score + ' من ' + v.total));
+        ringText.appendChild(el('div', 'result-pct', v.pct + '%'));
+        ringBox.appendChild(ringText);
+        card.appendChild(ringBox);
+
+        card.appendChild(el('p', null, 'تقديرك: ' + rank + '. الوقت اللي أخدته ' + mmss(v.used) + '.'));
+
+        var chips = el('div', 'result-chips');
+        var xpChip = el('span', 'xp-earned');
+        xpChip.appendChild(svg('xp'));
+        xpChip.appendChild(el('span', null, '+' + (v.score * XP_CORRECT) + ' XP'));
+        chips.appendChild(xpChip);
+        if (store.examBest !== undefined) {
+            var bestChip = el('span', 'result-best');
+            bestChip.appendChild(svg('trophy'));
+            bestChip.appendChild(el('span', null, 'أفضل نسبة ' + store.examBest + '%'));
+            chips.appendChild(bestChip);
+        }
+        card.appendChild(chips);
+        main.appendChild(card);
+
+        var actions = el('div', 'result-actions');
+        var again = el('button', 'sr-btn sr-btn-main');
+        again.type = 'button';
+        again.textContent = 'اختبار جديد';
+        again.addEventListener('click', startExam);
+        actions.appendChild(again);
+        var home = el('button', 'sr-btn sr-btn-ghost');
+        home.type = 'button';
+        home.textContent = 'رجوع للمستويات';
+        home.addEventListener('click', function () { setView({ kind: 'home' }); });
+        actions.appendChild(home);
+        main.appendChild(actions);
+
+        screen.appendChild(main);
+        app.appendChild(screen);
+        root.appendChild(app);
     }
 
     function renderHome() {
@@ -395,6 +838,41 @@
             hero.appendChild(start);
         }
         main.appendChild(hero);
+        tilt(hero, 7);
+
+        var examCard = el('section', 'exam-card');
+        var examIcon = el('span', 'exam-icon');
+        examIcon.appendChild(svg('trophy'));
+        examCard.appendChild(examIcon);
+        var examBody = el('div', 'exam-body');
+        examBody.appendChild(el('h2', 'exam-title', 'الاختبار النهائي'));
+        examBody.appendChild(el('p', 'exam-sub',
+            EXAM_SIZE + ' سؤال من كل الفصول · ' + Math.round(EXAM_MS / 60000) + ' دقيقة' +
+            (store.examBest !== undefined ? ' · أفضل نسبة ' + store.examBest + '%' : '')));
+        examCard.appendChild(examBody);
+        var examGo = el('button', 'sr-btn sr-btn-main exam-go');
+        examGo.type = 'button';
+        examGo.textContent = 'ابدأ';
+        examGo.addEventListener('click', startExam);
+        examCard.appendChild(examGo);
+        main.appendChild(examCard);
+        tilt(examCard, 5);
+
+        var buildCard = el('section', 'exam-card build-card');
+        var buildIcon = el('span', 'exam-icon build-icon');
+        buildIcon.appendChild(svg('layers'));
+        buildCard.appendChild(buildIcon);
+        var buildBody = el('div', 'exam-body');
+        buildBody.appendChild(el('h2', 'exam-title', 'ابنِ النظام بنفسك'));
+        buildBody.appendChild(el('p', 'exam-sub', 'ركّب مكونات النظام في مكانها'));
+        buildCard.appendChild(buildBody);
+        var buildGo = el('button', 'sr-btn sr-btn-main exam-go');
+        buildGo.type = 'button';
+        buildGo.textContent = 'ابنِ';
+        buildGo.addEventListener('click', function () { startBuild(0); });
+        buildCard.appendChild(buildGo);
+        main.appendChild(buildCard);
+        tilt(buildCard, 5);
 
         /* ---- stat tiles ---- */
         var stats = el('section', 'stats');
@@ -448,6 +926,7 @@
         });
 
         main.appendChild(list);
+        Array.prototype.forEach.call(list.children, function (card) { tilt(card, 5); });
         screen.appendChild(main);
         app.appendChild(screen);
         root.appendChild(app);
@@ -701,8 +1180,10 @@
         if (k === q.a) {
             v.score += 1;
             v.streak = (v.streak || 0) + 1;
+            sfx('correct');
         } else {
             v.streak = 0;
+            sfx('wrong');
         }
         var key = rk(v.id, v.round);
         var prevBest = store.streak[key] || 0;
@@ -739,10 +1220,13 @@
     }
 
     function finish(v, qs) {
+        var before = playerLevel();
         var k = rk(v.id, v.round);
         var prev = store.best[k];
         if (prev === undefined || v.score > prev) store.best[k] = v.score;
         store.prog[k] = { idx: 0, picked: null, score: 0, finished: true, last: v.score, at: Date.now() };
+        sfx('finish');
+        if (playerLevel() > before) setTimeout(function () { sfx('level'); }, 620);
         setView({ kind: 'result', id: v.id, round: v.round, score: v.score });
     }
 
@@ -752,6 +1236,7 @@
         var qs = questionsOf(c, v.round);
         var pct = Math.round((v.score / qs.length) * 100);
         var stars = starsFor(v.score, qs.length);
+        if (stars > 0) setTimeout(function () { sfx('star'); }, 240);
         var verdict = pct >= 90 ? 'ممتاز، إنت جاهز للفصل ده'
             : pct >= 70 ? 'كويس جدًا، راجع اللي غلطت فيه وبقى تمام'
             : pct >= 50 ? 'أساس كويس، ارجع للشرح مرة كمان'
@@ -872,5 +1357,6 @@
     };
 
     applyTheme();
+    applySfx();
     render();
 })();
