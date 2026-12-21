@@ -1,0 +1,139 @@
+/* ==========================================================================
+   theme.css - the only place the design system is defined.
+   Light is the default. Dark is the same system with overridden values.
+   Change a value here and every screen follows.
+   ========================================================================== */
+
+:root {
+    color-scheme: light;
+
+    /* ---- surfaces: warm off-white, never stark white -------------------- */
+    --bg: #FBF6EF;
+    --bg-glow-1: rgba(255, 90, 43, .13);
+    --bg-glow-2: rgba(107, 75, 242, .09);
+    --surface: #FFFFFF;
+    --surface-2: #F7F1E8;
+    --surface-3: #EFE6D9;
+    --line: rgba(38, 29, 20, .085);
+    --line-strong: rgba(38, 29, 20, .16);
+
+    /* ---- ink ------------------------------------------------------------ */
+    --text: #201A15;
+    --text-2: #5E5348;
+    --text-3: #8C8175;
+    --on-accent: #FFFFFF;
+
+    /* ---- signal --------------------------------------------------------- */
+    --accent: #FF5A2B;
+    --accent-ink: #E23F14;
+    --accent-soft: rgba(255, 90, 43, .12);
+    --accent-line: rgba(255, 90, 43, .34);
+
+    --secondary: #6B4BF2;
+    --secondary-soft: rgba(107, 75, 242, .12);
+    --secondary-line: rgba(107, 75, 242, .30);
+
+    --gold: #EFA51F;
+    --gold-deep: #C97E08;
+    --gold-soft: rgba(239, 165, 31, .16);
+    --gold-line: rgba(239, 165, 31, .40);
+
+    --ok: #0F9D6E;
+    --ok-soft: rgba(15, 157, 110, .11);
+    --ok-line: rgba(15, 157, 110, .34);
+
+    --bad: #DC4B3C;
+    --bad-soft: rgba(220, 75, 60, .10);
+    --bad-line: rgba(220, 75, 60, .30);
+
+    /* ---- elevation ------------------------------------------------------ */
+    --sh-1: 0 1px 2px rgba(46, 33, 20, .05), 0 2px 6px rgba(46, 33, 20, .045);
+    --sh-2: 0 2px 4px rgba(46, 33, 20, .05), 0 10px 24px rgba(46, 33, 20, .07);
+    --sh-3: 0 6px 16px rgba(46, 33, 20, .08), 0 20px 44px rgba(46, 33, 20, .10);
+    --sh-accent: 0 6px 16px rgba(255, 90, 43, .26);
+    --sh-accent-press: 0 2px 8px rgba(255, 90, 43, .22);
+
+    /* ---- spacing scale -------------------------------------------------- */
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s5: 20px;
+    --s6: 24px;
+    --s7: 32px;
+    --s8: 44px;
+
+    /* ---- radii ---------------------------------------------------------- */
+    --r-xl: 28px;
+    --r-lg: 22px;
+    --r-md: 16px;
+    --r-sm: 12px;
+    --r-pill: 999px;
+
+    /* ---- type scale ----------------------------------------------------- */
+    --font-ar: 'Tajawal', system-ui, -apple-system, sans-serif;
+    --font-num: 'Space Grotesk', 'Tajawal', system-ui, sans-serif;
+
+    --t-display: 30px;
+    --t-h1: 23px;
+    --t-h2: 18px;
+    --t-h3: 16px;
+    --t-body: 15.5px;
+    --t-sm: 13.5px;
+    --t-xs: 11.5px;
+
+    --lh-tight: 1.25;
+    --lh-body: 1.75;
+
+    /* ---- motion --------------------------------------------------------- */
+    --d1: 160ms;
+    --d2: 220ms;
+    --d3: 260ms;
+    --ease: cubic-bezier(.2, .7, .3, 1);
+}
+
+html[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #0B0B0E;
+    --bg-glow-1: rgba(255, 90, 43, .16);
+    --bg-glow-2: rgba(107, 75, 242, .16);
+    --surface: #14141A;
+    --surface-2: #1B1B22;
+    --surface-3: #232330;
+    --line: rgba(255, 255, 255, .085);
+    --line-strong: rgba(255, 255, 255, .17);
+
+    --text: #F4F2EE;
+    --text-2: rgba(244, 242, 238, .72);
+    --text-3: rgba(244, 242, 238, .48);
+    --on-accent: #FFFFFF;
+
+    --accent: #FF5C36;
+    --accent-ink: #FF7A5C;
+    --accent-soft: rgba(255, 92, 54, .14);
+    --accent-line: rgba(255, 92, 54, .40);
+
+    --secondary: #8B7BFF;
+    --secondary-soft: rgba(139, 123, 255, .15);
+    --secondary-line: rgba(139, 123, 255, .34);
+
+    --gold: #F5B84B;
+    --gold-deep: #F5B84B;
+    --gold-soft: rgba(245, 184, 75, .15);
+    --gold-line: rgba(245, 184, 75, .38);
+
+    --ok: #38D39F;
+    --ok-soft: rgba(56, 211, 159, .13);
+    --ok-line: rgba(56, 211, 159, .38);
+
+    --bad: #FF6A57;
+    --bad-soft: rgba(255, 106, 87, .13);
+    --bad-line: rgba(255, 106, 87, .34);
+
+    --sh-1: 0 1px 2px rgba(0, 0, 0, .35);
+    --sh-2: 0 2px 6px rgba(0, 0, 0, .40), 0 12px 28px rgba(0, 0, 0, .45);
+    --sh-3: 0 8px 20px rgba(0, 0, 0, .45), 0 24px 50px rgba(0, 0, 0, .50);
+    --sh-accent: 0 6px 18px rgba(255, 92, 54, .30);
+    --sh-accent-press: 0 2px 8px rgba(255, 92, 54, .24);
+}
